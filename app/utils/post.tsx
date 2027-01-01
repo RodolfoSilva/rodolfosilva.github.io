@@ -1,62 +1,72 @@
 import parseFrontMatter from 'front-matter';
-import { readFile } from './fs.server';
 import path from 'path';
-import fs from 'fs/promises';
+import { readdir, readFile } from 'fs/promises';
 import { parseMdx } from './parse-mdx';
-
-export type Post = {
+type Attributes = {
+  title: string;
   slug: string;
-  title: string;
-  content: string;
-  date: Date;
+  date: string;
+  tags?: string[];
+  description?: string;
+  lang?: string;
 };
-
-export type PostMarkdownAttributes = {
-  title: string;
+const topics: Record<string, string> = {
+  'github-actions': 'Infraestrutura',
+  elixir: 'Elixir',
+  python: 'Python',
+  php: 'PHP',
+  javascript: 'JavaScript',
+  opensource: 'Ferramentas',
+  utilitarios: 'Utilitários',
+  outros: 'Notas',
 };
-
-const postsPath = path.join(`${__dirname}/../../src/_posts`);
-
-const sanitizeSlug = (slug: string) => {
-  return slug.replace(/^\/+|\/+$/g, '');
-};
-
-export async function getPost(slug: string) {
-  const posts = await getPosts();
-  const post = posts.find(
-    (post) => sanitizeSlug(post.slug) === sanitizeSlug(slug)
-  );
-
-  if (!post) {
-    return;
-  }
-
-  return await parseMdx(post.content);
-}
-
-export async function getPosts(): Promise<Post[]> {
-  const postsPaths = await fs.readdir(postsPath, {
-    withFileTypes: true,
-  });
-
+const dir = path.join(__dirname, '../../src/_posts');
+async function articles() {
+  const files = (await readdir(dir))
+    .filter((name) => /\.mdx?$/.test(name))
+    .sort()
+    .reverse();
   return Promise.all(
-    postsPaths
-      .map(async (postPath: any) => {
-        const filepath = path.join(postsPath, postPath.name);
-        const file = (await readFile(filepath, 'utf-8')).toString();
-        const { attributes } = parseFrontMatter<{
-          slug: string;
-          title: string;
-          date: string;
-        }>(file);
-
-        return {
-          slug: attributes.slug || postPath.name.replace(/\.mdx?/, ''),
-          title: attributes.title,
-          date: new Date(attributes.date),
-          content: file,
-        } as Post;
-      })
-      .reverse()
+    files.map(async (name) => {
+      const source = await readFile(path.join(dir, name), 'utf8');
+      const { attributes: a, body } = parseFrontMatter<Attributes>(source);
+      const slug =
+        '/' +
+        (a.slug || name.replace(/\.mdx?$/, '')).replace(/^\/+|\/+$/g, '') +
+        '/';
+      const topic = slug.split('/')[1];
+      return {
+        source,
+        summary: {
+          slug,
+          title: a.title,
+          date: new Date(a.date).toISOString(),
+          topic: topics[topic] ?? topic,
+          lang: a.lang ?? 'pt-BR',
+          minutes: Math.max(
+            1,
+            Math.ceil(body.trim().split(/\s+/).length / 190),
+          ),
+          description: a.description,
+          tags: a.tags ?? [],
+        },
+      };
+    }),
   );
+}
+export type Summary = Awaited<ReturnType<typeof articles>>[number]['summary'];
+export async function getPosts() {
+  return (await articles()).map((p) => p.summary);
+}
+export async function getPost(path: string) {
+  const posts = await articles();
+  const slug = '/' + path.replace(/^\/+|\/+$/g, '') + '/';
+  const i = posts.findIndex((p) => p.summary.slug === slug);
+  if (i < 0) return;
+  const { code } = await parseMdx(posts[i].source);
+  return {
+    code,
+    post: posts[i].summary,
+    next: posts[(i + 1) % posts.length].summary,
+  };
 }

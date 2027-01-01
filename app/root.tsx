@@ -8,7 +8,7 @@ import {
   Scripts,
   ScrollRestoration,
 } from '@remix-run/react';
-import stylesheet from '~/tailwind.css';
+import stylesheet from '~/site.css';
 import Layout from './components/Layout';
 
 export const links: LinksFunction = () => [
@@ -18,14 +18,14 @@ export const links: LinksFunction = () => [
 
 export default function App() {
   return (
-    <html lang="en">
+    <html lang="pt-BR">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
         <Meta />
         <Links />
       </head>
-      <body className="bg-gray-100">
+      <body>
         <Layout>
           <Outlet />
         </Layout>

@@ -2,6 +2,9 @@
   command = "remix build"
   publish = "public"
 
+[functions]
+  included_files = ["src/_posts/**"]
+
 [[redirects]]
   from = "/*"
   to = "/.netlify/functions/server"

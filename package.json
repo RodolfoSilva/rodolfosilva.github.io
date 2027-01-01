@@ -5,7 +5,8 @@
     "build": "remix build",
     "dev": "remix dev",
     "start": "netlify serve",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "test": "npm run build && node --test tests/site.cjs"
   },
   "dependencies": {
     "@netlify/functions": "^1.4.0",
